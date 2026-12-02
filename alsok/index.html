@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>依頼書（ALSOK エムビック研究所様 専用）</title>
+  <style>
+    /* PC表示の倍率（通常フォームと同じ 0.67） */
+    :root { --zoom: 0.67; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    iframe { border: 0; width: 100%; height: 100%; display: block; }
+    @media (min-width: 769px) {
+      iframe {
+        width: calc(100% / var(--zoom));
+        height: calc(100% / var(--zoom));
+        transform: scale(var(--zoom));
+        transform-origin: 0 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <script>
+    // ALSOK専用：通常フォームとは別の保存場所（asbestos_user_info_alsok）を使う
+    //   → 同じスマホで通常フォームも使う協力会社でも、自社の依頼者情報がALSOKの情報で上書きされない
+    var KEY = 'asbestos_user_info_alsok';
+    window.addEventListener('message', function (e) {
+      if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin)) return;
+      var m = e.data;
+      if (!m || typeof m !== 'object') return;
+      if (m.type === 'asbestos_get') {
+        var d = '';
+        try { d = localStorage.getItem(KEY) || ''; } catch (x) {}
+        e.source.postMessage({ type: 'asbestos_data', data: d }, e.origin);
+      } else if (m.type === 'asbestos_set' && typeof m.data === 'string') {
+        try { localStorage.setItem(KEY, m.data); } catch (x) {}
+      }
+    });
+  </script>
+  <!-- 通常フォームと同じGASのURLの末尾に ?p=alsok を付けるだけ（スクリプト・デプロイは1つのまま） -->
+  <iframe src="https://script.google.com/macros/s/AKfycbwEsRS0mU5spE5cf-vwKOtR61AQCJ_4G8ojGhbfJrkZKEzGo-H_PNaiDVCt8bVVPsRY/exec?p=alsok"></iframe>
+</body>
+</html>
