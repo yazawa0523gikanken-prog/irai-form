@@ -5,16 +5,16 @@ const OUT = process.argv[2] || "deck.pptx";
 // ---------- 前提（ここを書き換えれば全スライドの数字が変わる） ----------
 // 単価はすべて税抜・1ライセンスあたり月額
 const TOOLS = [
-  { key: "tl", name: "トランスリード", sub: "顧客・案件・売上の記録先", unit: 5000, kari: true,
+  { key: "tl", name: "トランスリード", sub: "顧客・案件・売上の記録先", unit: 6000, kari: false,
     users: [["調査部", 2], ["経理", 1]] },
-  { key: "ms", name: "Microsoft 365", sub: "Teams・メール・ファイル共有", unit: 1049, kari: false,
+  { key: "ms", name: "Microsoft 365", sub: "Teams・メール・ファイル共有", unit: 2098, kari: false,
     users: [["調査部", 2], ["経理", 1]] },
-  { key: "cc", name: "Claude Code", sub: "転記・集計・読み取りの自動化", unit: 3100, kari: false,
+  { key: "cc", name: "Claude Code", sub: "転記・集計・読み取りの自動化", unit: 3100, kari: false, // Claude Team Standard 年払い 月20ドル×155円
     users: [["調査部", 1], ["経理", 1]] },
 ];
 const TL_BASE_YEAR = 1020000; // トランスリード既存契約（税抜・年額）2026年11月〜
 const SALES_USERS = 5;
-const HOURLY = 2000; // 人件費の仮置き（円/時間）
+const HOURLY = 1121; // 岐阜県最低賃金（2026年10月1日発効）
 // 作業時間（月・時間）の仮置き：導入後1か月で実測して差し替える
 const WORK = [
   { name: "売上データの取込・反映", who: "経理→矢澤", before: 6, after: 1 },
@@ -32,7 +32,17 @@ TOOLS.forEach((t) => {
 });
 const TOTAL_M = TOOLS.reduce((a, t) => a + t.month, 0);
 const TOTAL_Y = TOTAL_M * 12;
-const TOTAL_LIC = TOOLS.reduce((a, t) => a + t.n, 0);
+// 導入パターン（人ごと）
+const PATTERNS = [
+  { name: "3つすべて導入", who: "調査部1名・経理1名", n: 2, tools: ["tl", "ms", "cc"] },
+  { name: "2つ導入", who: "調査部1名（Claude Codeなし）", n: 1, tools: ["tl", "ms"] },
+];
+PATTERNS.forEach((p) => {
+  p.per = TOOLS.filter((t) => p.tools.includes(t.key)).reduce((a, t) => a + t.unit, 0);
+  p.month = p.per * p.n;
+  p.year = p.month * 12;
+});
+const PEOPLE = PATTERNS.reduce((a, p) => a + p.n, 0);
 const TL = TOOLS[0];
 const PER_USER_BEFORE = TL_BASE_YEAR / SALES_USERS;
 const PER_USER_AFTER = Math.round((TL_BASE_YEAR + TL.year) / (SALES_USERS + TL.n));
@@ -40,6 +50,7 @@ const W_BEFORE = WORK.reduce((a, w) => a + w.before, 0);
 const W_AFTER = WORK.reduce((a, w) => a + w.after, 0);
 const W_SAVE = W_BEFORE - W_AFTER;
 const SAVE_YEN = W_SAVE * HOURLY;
+const COVER = Math.round((SAVE_YEN / TOTAL_M) * 100);
 
 // ---------- デザイン ----------
 const F = "Meiryo UI";
@@ -97,13 +108,13 @@ function stat(s, x, y, w, label, value, note, color = INK) {
   const y = 1.95, w = CW / 3;
   stat(s, L, y, w - 0.4, "月額（税抜）", yen(TOTAL_M), "3つのツールの合計", ORANGE);
   line(s, L + w - 0.2, y, 0, 1.5);
-  stat(s, L + w, y, w - 0.4, "年額（税抜）", yen(TOTAL_Y), "トランスリード分は見積確定前の仮置き");
+  stat(s, L + w, y, w - 0.4, "年額（税抜）", yen(TOTAL_Y), "月額×12か月");
   line(s, L + 2 * w - 0.2, y, 0, 1.5);
-  stat(s, L + 2 * w, y, w - 0.4, "対象", "3名", `調査部2名・経理1名（延べ${TOTAL_LIC}ライセンス）`);
+  stat(s, L + 2 * w, y, w - 0.4, "対象", `${PEOPLE}名`, "調査部2名・経理1名");
   const pts = [
     ["01", "営業5名で効果が出た仕組みを、調査部・経理に広げる", "顧客情報と数字が会社に残り、可視化が進んだ。次は営業の先にある調査・経理の情報をつなぐ"],
     ["02", "矢澤経由の業務をなくし、売上データの2週間遅れを解消する", "経理・調査が直接トランスリードに入力できる状態にし、介在する人と待ち時間を減らす"],
-    ["03", "3か月後に作業時間を実測し、継続可否を判断いただく", `試算では月${W_SAVE}時間（約${yen(SAVE_YEN)}）の削減。費用を上回るかを数字で報告する`],
+    ["03", "3か月後に作業時間を実測し、継続可否を判断いただく", `試算では月${W_SAVE}時間（約${yen(SAVE_YEN)}）の削減。費用に見合うかを数字で報告する`],
   ];
   let py = 4.05;
   pts.forEach((p) => {
@@ -360,40 +371,40 @@ function stat(s, x, y, w, label, value, note, color = INK) {
 // ===== 10. 費用の内訳（表）=====
 {
   const s = body(`追加費用は月額${yen(TOTAL_M)}、年額${yen(TOTAL_Y)}です`, "費用の内訳");
-  const cols = [2.6, 2.55, 1.2, 1.85, 2.0, 1.93];
-  const hdr = ["ツール", "対象", "人数", "単価（月）", "月額", "年額"];
+  // 1名あたりの導入パターン別に表示（同じ人を重複して数えない）
+  const cols = [2.5, 0.75, 1.45, 1.45, 1.35, 1.5, 1.5, 1.63];
+  const hdr = ["導入パターン", "人数", "トランスリード", "Microsoft 365", "Claude Code", "1名あたり月額", "月額", "年額"];
   let y = 1.8, x = L;
-  hdr.forEach((h, i) => { T(s, h, { x, y, w: cols[i] - 0.15, h: 0.35, fontSize: 12, color: MUTE, bold: true, align: i >= 2 ? "right" : "left" }); x += cols[i]; });
+  hdr.forEach((h, i) => { T(s, h, { x, y, w: cols[i] - 0.12, h: 0.35, fontSize: 11, color: MUTE, bold: true, align: i >= 1 ? "right" : "left" }); x += cols[i]; });
   y += 0.42;
   line(s, L, y, CW, 0, INK, 1.25);
-  TOOLS.forEach((t) => {
-    if (t.kari) rect(s, L, y + 0.02, CW, 0.83, TINT);
-    const who = t.users.map((u) => `${u[0]}${u[1]}名`).join("・");
-    const cells = [t.name + (t.kari ? "　※" : ""), who, t.n + "名", yen(t.unit), yen(t.month), yen(t.year)];
+  PATTERNS.forEach((p) => {
+    const cells = [p.name, p.n + "名", ...TOOLS.map((t) => (p.tools.includes(t.key) ? yen(t.unit) : "－")), yen(p.per), yen(p.month), yen(p.year)];
     x = L;
     cells.forEach((c, i) => {
-      T(s, c, { x, y: y + 0.1, w: cols[i] - 0.15, h: 0.65, fontSize: i >= 4 ? 16 : 14, bold: i === 0 || i >= 4, align: i >= 2 ? "right" : "left", valign: "middle" });
+      T(s, c, { x, y: y + 0.08, w: cols[i] - 0.12, h: 0.42, fontSize: i === 0 ? 15 : 14, bold: i === 0 || i >= 5, color: i === 5 ? GREEN : INK, align: i >= 1 ? "right" : "left", valign: "middle" });
       x += cols[i];
     });
-    y += 0.85;
+    T(s, p.who, { x: L, y: y + 0.5, w: cols[0], h: 0.3, fontSize: 11, color: SUB });
+    y += 0.95;
     line(s, L, y, CW, 0);
   });
   line(s, L, y, CW, 0, INK, 1.25);
   x = L;
-  const tot = ["合計", "", TOTAL_LIC + "名", "", yen(TOTAL_M), yen(TOTAL_Y)];
+  const tot = ["合計", PEOPLE + "名", ...TOOLS.map((t) => yen(t.month)), "", yen(TOTAL_M), yen(TOTAL_Y)];
   tot.forEach((c, i) => {
-    T(s, c, { x, y: y + 0.12, w: cols[i] - 0.15, h: 0.6, fontSize: i >= 4 ? 20 : 15, bold: true, color: i >= 4 ? ORANGE : INK, align: i >= 2 ? "right" : "left", valign: "middle" });
+    T(s, c, { x, y: y + 0.12, w: cols[i] - 0.12, h: 0.55, fontSize: i >= 6 ? 16 : 14, bold: true, color: i >= 6 ? ORANGE : INK, align: i >= 1 ? "right" : "left", valign: "middle" });
     x += cols[i];
   });
+  T(s, "ツール別の月額", { x: L, y: y + 0.62, w: 3, h: 0.25, fontSize: 10, color: MUTE });
   const notes = [
     "金額はすべて税抜。消費税込みでは月額" + yen(Math.round(TOTAL_M * 1.1)) + "、年額" + yen(Math.round(TOTAL_Y * 1.1)) + "。",
-    "※トランスリードの追加ID単価は仮置き（1名月5,000円）。Translead社に見積を依頼し、確定後に差し替える。",
-    "Microsoft 365はBusiness Basic（年間契約・税抜1,049円）。デスクトップ版Officeが必要な場合はStandard（2,098円）。",
-    "Claude CodeはClaude Proプラン（月20ドル・1ドル155円換算）。利用量が増えた場合は上位プランを別途相談。",
+    "トランスリードは追加1名あたり月6,000円。Microsoft 365はBusiness Standard（年間契約・1名月2,098円）。",
+    "Claude CodeはClaude TeamプランのStandard（年払い・1名月20ドル、1ドル155円換算で3,100円）。ドル建てのため為替で変動。",
   ];
-  let ny = y + 0.9;
+  let ny = y + 1.0;
   notes.forEach((n) => { T(s, n, { x: L, y: ny, w: CW, h: 0.28, fontSize: 11, color: SUB }); ny += 0.29; });
-  s.addNotes(`費用の内訳です。トランスリードは調査部2名・経理1名、Microsoft 365も同じ3名、Claude Codeは調査部1名・経理1名で、合計月額${yen(TOTAL_M)}、年額${yen(TOTAL_Y)}です（税抜）。なお、トランスリードの追加分の単価は現在見積を依頼中のため仮置きです。確定次第差し替えます。初期導入費用は既存契約で支払い済みのため、追加では発生しない想定です（要確認）。`);
+  s.addNotes(`費用の内訳です。対象は調査部2名・経理1名の3名です。調査部1名と経理1名の2名は3つのツールすべてを使い、1名あたり月${yen(PATTERNS[0].per)}です。調査部のもう1名はトランスリードとMicrosoft 365の2つで、月${yen(PATTERNS[1].per)}です。合計で月額${yen(TOTAL_M)}、年額${yen(TOTAL_Y)}です（税抜）。トランスリードの初期導入費用は既存契約で支払い済みのため、追加では発生しない想定です（要確認）。`);
 }
 
 // ===== 11. 費用の構成（グラフ）と既存投資の活用 =====
@@ -405,12 +416,11 @@ function stat(s, x, y, w, label, value, note, color = INK) {
   sorted.forEach((t, i) => {
     const y = 2.2 + i * 1.05;
     T(s, t.name, { x: L, y: y + 0.02, w: 2.8, h: 0.4, fontSize: 15, bold: true });
-    T(s, `${t.n}名 × 月${yen(t.unit)}${t.kari ? "（仮）" : ""}`, { x: L, y: y + 0.42, w: 2.85, h: 0.3, fontSize: 11, color: SUB });
+    T(s, `${t.n}名 × 月${yen(t.unit)}${t.kari ? "" : ""}`, { x: L, y: y + 0.42, w: 2.85, h: 0.3, fontSize: 11, color: SUB });
     const bw = (t.year / max) * maxW;
-    rect(s, x0, y + 0.1, bw, 0.5, t.kari ? ORANGE : GREEN);
+    rect(s, x0, y + 0.1, bw, 0.5, i === 0 ? ORANGE : GREEN);
     T(s, yen(t.year), { x: x0 + bw + 0.15, y: y + 0.1, w: 1.6, h: 0.5, fontSize: 14, bold: true, valign: "middle" });
   });
-  T(s, "オレンジは見積確定前の仮置き", { x: L, y: 5.4, w: 5, h: 0.3, fontSize: 10, color: MUTE });
   // 右：1人あたりの基盤コスト
   const rx = 9.5;
   line(s, rx - 0.3, 1.75, 0, 4.0);
@@ -420,12 +430,12 @@ function stat(s, x, y, w, label, value, note, color = INK) {
   rect(s, L, 5.95, CW, 0.75, GTINT);
   T(s, `トランスリードは初期費用・会社契約（年${yen(TL_BASE_YEAR)}）を既に支払い済み。使う人が増えるほど、1人あたりの費用は下がり、投資効果は上がる。`, {
     x: L + 0.3, y: 5.95, w: CW - 0.6, h: 0.75, fontSize: 13, valign: "middle" });
-  s.addNotes(`費用の構成です。一番大きいのはトランスリードですが、これは仮置きの単価です。大事なのは、トランスリードは初期費用と会社契約、年${yen(TL_BASE_YEAR)}をすでに支払っているという点です。今は営業5名で1人あたり年${yen(PER_USER_BEFORE)}ですが、調査・経理の3名が加わると、追加費用を含めても1人あたり年${yen(PER_USER_AFTER)}に下がります。使う人を増やすほど、既に払っている投資が生きてきます。`);
+  s.addNotes(`費用の構成です。一番大きいのはトランスリードです。大事なのは、トランスリードは初期費用と会社契約、年${yen(TL_BASE_YEAR)}をすでに支払っているという点です。今は営業5名で1人あたり年${yen(PER_USER_BEFORE)}ですが、調査・経理の3名が加わると、追加費用を含めても1人あたり年${yen(PER_USER_AFTER)}に下がります。使う人を増やすほど、既に払っている投資が生きてきます。`);
 }
 
 // ===== 12. 効果の試算 =====
 {
-  const s = body(`作業時間を月${W_BEFORE}時間から${W_AFTER}時間へ、費用を上回る効果を見込みます`, "効果の試算");
+  const s = body(`作業時間を月${W_SAVE}時間減らし、費用の${COVER}%を回収します`, "効果の試算");
   T(s, "対象業務の作業時間（月・時間）", { x: L, y: 1.75, w: 6, h: 0.3, fontSize: 12, color: MUTE, bold: true });
   const x0 = 4.3, maxW = 3.6, max = Math.max(...WORK.map((w) => w.before));
   WORK.forEach((w, i) => {
@@ -444,11 +454,12 @@ function stat(s, x, y, w, label, value, note, color = INK) {
   // 右：要点
   const rx = 9.5;
   line(s, rx - 0.3, 1.75, 0, 4.4);
-  stat(s, rx, 1.75, 3.2, "削減できる時間", `月${W_SAVE}時間`, `人件費換算 約${yen(SAVE_YEN)}／月`, ORANGE);
-  stat(s, rx, 3.55, 3.2, "追加費用", yen(TOTAL_M), "月額（税抜）");
-  T(s, `※作業時間と時給${yen(HOURLY)}は仮置き。導入前に1週間記録し、導入3か月後と比べて報告する。`, {
+  stat(s, rx, 1.75, 3.2, "削減できる時間", `月${W_SAVE}時間`, `岐阜県最低賃金${yen(HOURLY)}で約${yen(SAVE_YEN)}／月`, ORANGE);
+  stat(s, rx, 3.45, 3.2, "追加費用", yen(TOTAL_M), "月額（税抜）");
+  T(s, `差額の月${yen(TOTAL_M - SAVE_YEN)}は、売上の当日反映と、矢澤が不在でも止まらない体制で補う`, { x: rx, y: 5.15, w: 3.2, h: 0.75, fontSize: 11, color: INK });
+  T(s, `※作業時間は仮置き。時給は岐阜県最低賃金（2026年10月発効）で、社会保険料などの会社負担は含まない。導入前に1週間記録し、3か月後と比べて報告する。`, {
     x: L, y: 6.35, w: CW, h: 0.3, fontSize: 11, color: SUB });
-  s.addNotes(`効果の試算です。売上データ、レターパック、手書き依頼書、調査状況の確認の4つの業務で、今は月${W_BEFORE}時間ほどかかっていると見ています。導入後は${W_AFTER}時間程度になり、月${W_SAVE}時間、人件費換算で約${yen(SAVE_YEN)}の削減で、追加費用の月${yen(TOTAL_M)}を上回る想定です。ただし、この時間はまだ仮置きです。導入前に1週間実際の時間を記録し、3か月後と比べてご報告します。お金に換算できない効果として、矢澤が不在でも業務が止まらないこと、引き継ぎがデータで済むことも大きいと考えています。`);
+  s.addNotes(`効果の試算です。売上データ、レターパック、手書き依頼書、調査状況の確認の4つの業務で、今は月${W_BEFORE}時間ほどかかっていると見ています。導入後は${W_AFTER}時間程度になり、月${W_SAVE}時間、岐阜県の最低賃金${yen(HOURLY)}で換算すると約${yen(SAVE_YEN)}の削減で、追加費用の月${yen(TOTAL_M)}の${COVER}%を回収できる計算です。最低賃金は社会保険料などの会社負担を含まないため、控えめな見積もりです。ただし、この時間はまだ仮置きです。導入前に1週間実際の時間を記録し、3か月後と比べてご報告します。お金に換算できない効果として、矢澤が不在でも業務が止まらないこと、引き継ぎがデータで済むことも大きいと考えています。`);
 }
 
 // ===== 13. 承認事項と進め方 =====
@@ -457,7 +468,7 @@ function stat(s, x, y, w, label, value, note, color = INK) {
   const lw = 5.6;
   T(s, "承認いただきたいこと", { x: L, y: 1.75, w: lw, h: 0.3, fontSize: 12, color: MUTE, bold: true });
   const asks = [
-    ["01", "トランスリード 追加3名", `月額${yen(TL.month)}（仮）／年額${yen(TL.year)}`, "調査部2名・経理1名。見積確定後に金額を再提示"],
+    ["01", "トランスリード 追加3名", `月額${yen(TL.month)}／年額${yen(TL.year)}`, "調査部2名・経理1名。1名月6,000円"],
     ["02", "Microsoft 365 追加3名", `月額${yen(TOOLS[1].month)}／年額${yen(TOOLS[1].year)}`, "調査部2名・経理1名。Teams・会社メール"],
     ["03", "Claude Code 2名", `月額${yen(TOOLS[2].month)}／年額${yen(TOOLS[2].year)}`, "調査部1名・経理1名。業務の自動化"],
   ];
@@ -471,6 +482,8 @@ function stat(s, x, y, w, label, value, note, color = INK) {
     y += 1.25;
   });
   line(s, L, y, lw, 0);
+  T(s, "合計", { x: L + 0.65, y: y + 0.15, w: 1.2, h: 0.4, fontSize: 15, bold: true });
+  T(s, `${PEOPLE}名　月額${yen(TOTAL_M)}／年額${yen(TOTAL_Y)}`, { x: L + 1.6, y: y + 0.15, w: lw - 1.6, h: 0.4, fontSize: 15, bold: true, color: ORANGE });
   // 右：進め方
   const rx = 7.0, rw = R - rx;
   line(s, rx - 0.4, 1.75, 0, 4.9);
