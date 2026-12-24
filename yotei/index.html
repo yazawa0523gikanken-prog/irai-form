@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes">
+<title>粉じん管理予定アプリ</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#e9efec}iframe{border:0;width:100%;height:100%;display:block}p{font:bold 1.3rem/1.7 sans-serif;padding:1.5rem}</style>
+</head>
+<body>
+<script>
+// このページは誰でも見られる場所にあるので、アプリの場所や合言葉はここに書かない。
+// 配ったリンクの # の後ろ（アプリの番号&k=合言葉）を読んで開く。# の後ろはサーバーに送られない。
+var box = function (k, v) { try { if (v) localStorage.setItem(k, v); return localStorage.getItem(k) || ''; } catch (e) { return v || ''; } };
+var ok = /^(AKfycb[\w-]{40,120})(?:&(k=[0-9a-f]{32}))?$/, now = location.hash.slice(1);
+var m = ok.exec(now) || (now ? null : ok.exec(box('yotei_link')));
+if (m) {
+  box('yotei_link', m[0]);
+  if (!now) history.replaceState(null, '', '#' + m[0]);
+  var f = document.createElement('iframe');
+  f.title = '粉じん管理予定アプリ';
+  f.allow = 'clipboard-write';
+  f.src = 'https://script.google.com/macros/s/' + m[1] + '/exec' + (m[2] ? '?' + m[2] : '');
+  document.body.appendChild(f);
+} else {
+  document.body.insertAdjacentHTML('beforeend', '<p>このリンクでは開けません。<br>会社から届いたリンクを、もう一度押してください。</p>');
+}
+addEventListener('hashchange', function () { location.reload(); });
+// 社内メンバーが入れたメールアドレスを、このスマホに覚えておく
+addEventListener('message', function (e) {
+  if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin) || !e.data || typeof e.data.mail !== 'string') return;
+  if (e.data.mail) box('yotei_mail', e.data.mail.slice(0, 200));
+  else e.source.postMessage({ mail: box('yotei_mail') }, e.origin);
+});
+</script>
+</body>
+</html>
