@@ -36,6 +36,7 @@ addEventListener('hashchange', function () { location.reload(); });
 // 社内メンバーのログインを、このスマホに覚えておく（key が空ならログアウト）
 addEventListener('message', function (e) {
   if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin) || !e.data) return;
+  if (e.data.key === '' && m) { box('yotei_link', m[1]); history.replaceState(null, '', '#' + m[1]); } // 専用リンクで開いていても出られるように
   if (typeof e.data.key === 'string') { box('yotei_key', e.data.key); box('yotei_mail', String(e.data.mail || '').slice(0, 200)); }
   else if (e.data.mail === '') e.source.postMessage({ mail: box('yotei_mail') }, e.origin);
 });
