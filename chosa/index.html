@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="調査管理">
+<meta name="application-name" content="調査管理">
+<meta name="theme-color" content="#0b4a86">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="preconnect" href="https://script.google.com">
+<title>調査管理アプリ</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#e9efec}iframe{border:0;width:100%;height:100%;display:block}p{font:bold 1.3rem/1.7 sans-serif;padding:1.5rem}#load{position:fixed;inset:0;margin:0;background:#e9efec;display:grid;place-items:center;text-align:center;font-size:1.5rem}</style>
+</head>
+<body>
+<script>
+// このページは誰でも見られる場所にあるので、アプリの場所や合言葉はここに書かない。
+// リンクの # の後ろ（アプリの番号）を読んで開く。# の後ろはサーバーに送られない。
+var box = function (k, v) { try { if (v != null) localStorage.setItem(k, v); return localStorage.getItem(k) || ''; } catch (e) { return v || ''; } };
+var ok = /^AKfycb[\w-]{40,120}$/, now = location.hash.slice(1), id = now || box('chosa_link');
+if (ok.test(id)) {
+  box('chosa_link', id);
+  if (!now) history.replaceState(null, '', '#' + id);
+  var f = document.createElement('iframe');
+  f.title = '調査管理アプリ';
+  f.allow = 'clipboard-write';
+  f.src = 'https://script.google.com/macros/s/' + id + '/exec?p=staff';
+  document.body.appendChild(f);
+  document.body.insertAdjacentHTML('beforeend', '<p id="load">画面を開いています…<br>少しお待ちください</p>');
+  setTimeout(opened, 12000); // 合図が届かなくても、かならず消す
+} else {
+  document.body.insertAdjacentHTML('beforeend', '<p>このリンクでは開けません。<br>会社から届いたリンクを、もう一度押してください。</p>');
+}
+function opened() { var p = document.getElementById('load'); if (p) p.remove(); }
+addEventListener('hashchange', function () { location.reload(); });
+// ログインをこの端末に覚えておく（key が空ならログアウト）。アプリの番号ごとに分け、ほかのアプリには渡さない
+addEventListener('message', function (e) {
+  if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin) || !e.data) return;
+  if (e.data.ready) opened();
+  else if (e.data.key === '' || /^[0-9a-f]{64}$/.test(e.data.key)) box('chosa_key_' + id, e.data.key);
+  else if (e.data.ask) e.source.postMessage({ key: box('chosa_key_' + id) }, e.origin);
+});
+</script>
+</body>
+</html>
